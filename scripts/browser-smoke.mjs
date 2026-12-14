@@ -18,11 +18,22 @@ try {
       // Solo smoke must not depend on the remote signaling CDN.
       await page.route('https://cdn.jsdelivr.net/**', route => route.abort());
       await page.goto('http://127.0.0.1:8765/');
+      const artwork = await page.locator('.hero-art img').evaluate(img => img.decode().then(() => img.naturalWidth));
+      assert.ok(artwork > 100, 'Lobby illustration must actually load');
       await page.locator('#start-game').click();
       await page.locator('#hand-tiles .tile').first().waitFor();
       assert.equal(await page.locator('#hand-tiles .tile').count(),14);
       assert.equal(await page.locator('#players .player-card').count(),4);
       assert.ok(await page.locator('#game.your-turn').count());
+      const artStyles = await page.evaluate(() => ({
+        table: getComputedStyle(document.querySelector('.playfield')).backgroundImage,
+        button: getComputedStyle(document.querySelector('#confirm-turn')).borderImageSource
+      }));
+      assert.match(artStyles.table,/club\/table\.webp/);
+      assert.match(artStyles.button,/club\/button-gold\.webp/);
+      for(const url of [artStyles.table,artStyles.button].map(x=>x.match(/url\(["']?(.*?)["']?\)/)[1])){
+        assert.ok(await page.evaluate(src=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img.naturalWidth>0);img.onerror=()=>resolve(false);img.src=src}),url),'Art failed to load '+url);
+      }
       for (const id of ['create-meld','append-meld','stage-tiles','return-hand','sort-number','sort-color','reset-draft','draw-tile','confirm-turn']) {
         assert.equal(await page.locator('#'+id).count(),1);
         assert.ok(await page.locator('#'+id).isVisible(), 'Missing visible action: '+id);
