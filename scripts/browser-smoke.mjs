@@ -18,8 +18,12 @@ try {
       // Solo smoke must not depend on the remote signaling CDN.
       await page.route('https://cdn.jsdelivr.net/**', route => route.abort());
       await page.goto('http://127.0.0.1:8765/');
-      const artwork = await page.locator('.hero-art img').evaluate(img => img.decode().then(() => img.naturalWidth));
-      assert.ok(artwork > 100, 'Lobby illustration must actually load');
+      const artwork = await page.locator('.hero-art img').evaluate(async img => {
+        await img.decode();
+        return {width: img.naturalWidth, height: img.naturalHeight, source: img.getAttribute('src')};
+      });
+      // The approved original Joker WebP is 96×96, not a full-size hero illustration.
+      assert.deepEqual(artwork, {width:96,height:96,source:'./assets/jokers/joker_sanmao_smirk.webp'});
       assert.match(await page.title(), /V0\.4\.0/);
       assert.equal(await page.locator('.topbar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 251, 245)');
       await page.locator('#start-game').click();
