@@ -78,3 +78,28 @@ for (const [slot, path] of Object.entries({
 }
 assert.ok(!config.includes('jokerA: null') && !config.includes('jokerB: null'));
 console.log('PASS - approved two Joker images replace placeholders, and relative URLs are valid');
+
+// V0.5 asset gate — refuse a deploy with incomplete or altered binary art.
+const artRoot=resolve(root,'assets/rummi-v050');
+const {createHash}=await import('node:crypto');
+const artManifest=JSON.parse(readFileSync(resolve(artRoot,'manifest.json'),'utf8'));
+const artFiles=artManifest.files;
+const faces=[];
+for(const color of ['red','blue','yellow','black']) for(let n=1;n<=13;n++){
+  const key='tiles/'+color+'-'+String(n).padStart(2,'0')+'.webp';
+  assert.ok(artFiles[key], 'Missing numbered face: '+key);
+  assert.deepEqual(artFiles[key].size,[192,256]);faces.push(artFiles[key].sha256);
+}
+assert.equal(new Set(faces).size,52);
+for(const key of ['tiles/joker-a.webp','tiles/joker-b.webp','tiles/back.webp','scenes/lobby.webp','scenes/table.webp','scenes/victory.webp','scenes/defeat-candidate.webp','ui/rack.webp','ui/tray.webp','ui/dialog-candidate.webp']){
+  assert.ok(artFiles[key],'Missing critical artwork: '+key);
+}
+for(const [key,meta] of Object.entries(artFiles)){
+  assert.ok(!key.includes('..')&&!key.startsWith('/'));
+  const bytes=readFileSync(resolve(artRoot,key));
+  assert.equal(bytes.length,meta.bytes);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),meta.sha256);
+  assert.equal(bytes.subarray(0,4).toString(),'RIFF');
+  assert.equal(bytes.subarray(8,12).toString(),'WEBP');
+}
+console.log('PASS - independent artwork manifest, 52 unique faces, and WebP integrity');
