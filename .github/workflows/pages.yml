@@ -44,6 +44,20 @@ jobs:
           node --check assets/art-config.js
           node --test tests/*.test.mjs
           node scripts/verify-pages.mjs
+      - name: Browser smoke test (desktop and mobile)
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/rummi-browser" --no-save --no-package-lock --no-audit --no-fund playwright@1.51.1
+          export RUMMI_BROWSER_MODULE="$RUNNER_TEMP/rummi-browser/node_modules/playwright"
+          export RUMMI_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/rummi-http.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/browser-smoke.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:

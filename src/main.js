@@ -380,6 +380,7 @@ function makeTile(tile, location) {
     const mark = document.createElement('span');
     mark.className = 'tile-suit';
     mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = ({ red: '♥', blue: '◆', yellow: '★', black: '♣' })[tile.color] || '';
     button.append(numeral, mark);
   }
   button.addEventListener('click', () => {
@@ -405,6 +406,7 @@ function renderMeld(meld, index) {
   const title = document.createElement('span');
   const analysis = analyzeMeld(meld);
   title.textContent = `組合 ${index + 1} · ${analysis ? (analysis.kind === 'run' ? '順組' : '群組') : '待整理'}`;
+  container.dataset.kind = analysis?.kind || 'invalid';
   if (!analysis) title.classList.add('invalid');
   const target = document.createElement('button');
   target.type = 'button';
@@ -503,7 +505,8 @@ function renderPlayers() {
   players.replaceChildren();
   match.players.forEach((player, index) => {
     const box = document.createElement('div');
-    box.className = `player-card ${match.currentSeat === index ? 'current' : ''}`;
+    box.className = `player-card ${match.status === 'playing' && match.currentSeat === index ? 'current' : ''}`;
+    if (index === online.seat) box.classList.add('self');
     const title = document.createElement('strong');
     title.textContent = player.name + (index === online.seat ? '（你）' : '');
     const count = document.createElement('span');
@@ -515,7 +518,11 @@ function renderPlayers() {
     avatar.alt = '';
     const playerInfo = document.createElement('div');
     playerInfo.className = 'player-info';
-    playerInfo.append(title, count);
+    const role = document.createElement('span');
+    role.className = 'player-role';
+    role.textContent = match.status === 'playing' && match.currentSeat === index
+      ? '出牌中' : player.isAi ? 'AI 對手' : index === online.seat ? '你的座位' : '好友';
+    playerInfo.append(role, title, count);
     box.append(avatar, playerInfo);
     const bubble = activeBubbles.get(index);
     if (bubble && bubble.expiresAt > Date.now()) {
@@ -549,6 +556,7 @@ function render() {
   $('game-message').textContent = match.message;
 
   const isHumanTurn = match.status === 'playing' && match.currentSeat === online.seat && (!online.active || (online.connected && !online.pending));
+  $('game').classList.toggle('your-turn', isHumanTurn);
   const draft = isHumanTurn ? match.draft : null;
   const board = draft ? draft.board : match.board;
   const hand = draft ? draft.hand : match.players[online.seat].hand;
@@ -580,6 +588,9 @@ function render() {
   $('selection-hint').textContent = `目前選取 ${selected.size} 張牌${targetMeld === null ? '；尚未指定目標組合。' : `；目標為第 ${targetMeld + 1} 組。`}`;
   ['create-meld', 'append-meld', 'stage-tiles', 'return-hand', 'sort-number', 'sort-color', 'reset-draft', 'draw-tile', 'confirm-turn'].forEach(id => { $(id).disabled = !isHumanTurn; });
   $('append-meld').disabled = !isHumanTurn || targetMeld === null;
+  // Sorting is presentation-only and remains useful while waiting for other players.
+  $('sort-number').disabled = false;
+  $('sort-color').disabled = false;
   if (match.status === 'finished') {
     const scores = match.players.map((p, i) => `${p.name} ${match.scores[i] > 0 ? '+' : ''}${match.scores[i]} 分`).join('　｜　');
     $('game-message').textContent = `${match.message}　${scores}`;

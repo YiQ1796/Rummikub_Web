@@ -44,6 +44,19 @@ assert.match(html, /id="result-scores"/);
 assert.match(html, /id="result-rematch"/);
 assert.match(html, /id="banner-rematch"/);
 assert.match(html, /id="rematch-status"/);
+assert.match(html, /class="turn-console"/);
+assert.match(html, /class="control-bank"/);
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+assert.equal(new Set(ids).size, ids.length, 'No duplicate DOM IDs');
+for (const match of entry.matchAll(/\$\('([^']+)'\)/g)) {
+  assert.ok(ids.includes(match[1]), 'Missing DOM hook: ' + match[1]);
+}
+const styles = readFileSync(resolve(root, 'assets/styles.css'), 'utf8');
+assert.match(styles, /--tile-band:#e31e36/);
+assert.match(styles, /--tile-band:#1266e0/);
+assert.match(styles, /--tile-band:#ffbf00/);
+assert.match(styles, /--tile-band:#161a21/);
+assert.doesNotMatch(styles, /V0\.2\.8 — Sanmao woodland tabletop/);
 assert.match(html, /type="module"\s+src="\.\/src\/main\.js(?:\?v=\d+)?"/);
 assert.match(html, /<link\s+rel="stylesheet"\s+href="\.\/assets\/styles\.css(?:\?v=\d+)?"/);
 assert.doesNotMatch(html, /<base\s+href=/i, 'Relative URLs must work on project Pages paths.');
