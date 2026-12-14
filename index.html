@@ -5,21 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fff8ec">
   <link rel="canonical" href="https://yiq1796.github.io/Rummikub_Web/">
-  <title>猴三毛拉密｜好友桌遊 V0.4.0</title>
-  <link rel="stylesheet" href="./assets/styles.css?v=040">
+  <title>猴三毛拉密｜好友桌遊 V0.5.0 預覽</title>
+  <link rel="stylesheet" href="./assets/styles.css?v=050">
 </head>
 <body>
   <a class="skip" href="#main">跳到遊戲</a>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark"><img src="./assets/jokers/joker_sanmao_smile.webp" alt=""></span><div><strong>猴三毛拉密</strong><small>Rummikub · V0.4.0</small></div></div>
+    <div class="brand"><span class="brand-mark"><img src="./assets/jokers/joker_sanmao_smile.webp" alt=""></span><div><strong>猴三毛拉密</strong><small>Rummikub · V0.5.0 預覽</small></div></div>
     <div class="top-actions"><span class="beta-pill">四人同樂 · 不限時</span><a href="https://yiq1796.github.io/game-center/" target="_blank" rel="noopener noreferrer">返回遊戲中心</a></div>
   </header>
   <main id="main">
     <section id="lobby" class="lobby panel" aria-labelledby="lobby-title">
-      <div class="lobby-hero"><div class="hero-copy"><div class="lobby-brand"><img src="./assets/jokers/joker_sanmao_smirk.webp" alt=""><div><p class="eyebrow">SANMAO’S RUMMIKUB</p><span>三毛牌藝社</span></div></div>
-      <h1 id="lobby-title">猴三毛<span>拉密</span></h1>
+      <div class="lobby-hero"><div class="hero-copy"><h1 id="lobby-title">猴三毛<span>拉密</span></h1>
       <p>固定四人對局：單機為你與 3 位 AI，多人可邀請最多 3 位好友，未加入的座位開局時由 AI 補齊。每人 14 張牌、106 張牌池、首次出牌至少 30 分；<strong>完全沒有思考倒數限制</strong>。</p>
-      </div><div class="hero-art" aria-hidden="true"><div class="hero-pieces"><b>7</b><b>7</b><b>7</b></div><img src="./assets/jokers/joker_sanmao_smirk.webp" alt=""><span>三毛牌藝社</span></div></div>
+      </div></div>
       <div class="lobby-controls"><div class="fixed-player-label"><span class="section-kicker">單人挑戰</span><strong>固定 4 人對局</strong><span>單機：1 真人 + 3 AI｜多人：1～4 真人，其餘 AI 補滿</span></div><button class="btn primary" id="start-game">開始單機對局</button></div>
       <section class="online-lobby" aria-label="好友連線">
         <h2 class="illustrated-heading"><span class="heading-medal" aria-hidden="true">四</span>好友桌遊</h2>
@@ -59,7 +58,7 @@
       <div class="playfield">
         <div class="table-brandline"><span>三毛牌藝社 · RUMMIKUB</span><span class="table-emblem" aria-hidden="true">◆</span></div>
         <div id="players" class="players" aria-label="對戰玩家"></div>
-        <div class="dashboard panel"><div><span class="eyebrow">現在輪到</span><h2 id="turn-label">你的回合</h2><p id="game-message" role="status" aria-live="polite"></p></div><div class="dashboard-stats"><div><small>牌池</small><strong id="pool-count">—</strong></div><div><small>牌桌</small><strong id="table-count">—</strong></div><div><small>已進行回合</small><strong id="round-count">—</strong></div></div></div>
+        <div class="dashboard panel"><div><span class="eyebrow">現在輪到</span><h2 id="turn-label">你的回合</h2><p id="game-message" role="status" aria-live="polite"></p></div><div class="dashboard-stats"><div><img class="pool-back" src="./assets/rummi-v050/tiles/back.webp" alt=""><small>牌池</small><strong id="pool-count">—</strong></div><div><small>牌桌</small><strong id="table-count">—</strong></div><div><small>已進行回合</small><strong id="round-count">—</strong></div></div></div>
         <section class="table-area panel" aria-labelledby="table-title">
         <div class="section-heading table-heading"><div><span class="section-kicker">牌桌中央</span><h2 id="table-title">共享牌桌</h2></div><p>點選牌張，或指定牌組後加入。</p></div>
         <div id="table-melds" class="table-melds"></div>
@@ -130,7 +129,7 @@
   </div>
   <div id="result-overlay" class="result-overlay hidden">
     <section id="result-dialog" class="result-dialog" role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-detail" tabindex="-1">
-      <div class="result-cup"><div class="victory-medal"><img src="./assets/jokers/joker_sanmao_smile.webp" alt=""><span>✦</span></div></div>
+      <div class="result-cup"><img id="result-illustration" alt="" src="./assets/rummi-v050/scenes/victory.webp"></div>
       <p class="result-eyebrow">GAME OVER · 本局結束</p>
       <h2 id="result-title">獲勝通知</h2>
       <p id="result-detail"></p>
@@ -146,6 +145,6 @@
   </div>
   <script src="./assets/art-config.js?v=020"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" integrity="sha512-XEKeWX+mI3Ov+tg2evDlVQFzVOIp4T8J3cNcCEPaEUGpxJV3eZaN8rHuvnFPvQpGJBHPmrozJDMpm2xcDvtmyQ==" crossorigin="anonymous"></script>
-  <script type="module" src="./src/main.js?v=031"></script>
+  <script type="module" src="./src/main.js?v=050"></script>
 </body>
 </html>
