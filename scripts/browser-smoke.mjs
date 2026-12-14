@@ -25,15 +25,16 @@ try {
       assert.equal(await page.locator('#hand-tiles .tile').count(),14);
       assert.equal(await page.locator('#players .player-card').count(),4);
       assert.ok(await page.locator('#game.your-turn').count());
-      const artStyles = await page.evaluate(() => ({
-        table: getComputedStyle(document.querySelector('.playfield')).backgroundImage,
-        button: getComputedStyle(document.querySelector('#confirm-turn')).borderImageSource
+      const ui = await page.evaluate(() => ({
+        grid: getComputedStyle(document.querySelector('.playfield')).gridTemplateAreas,
+        button: getComputedStyle(document.querySelector('#confirm-turn')).borderBottomWidth,
+        seatLabels: document.querySelectorAll('.seat-index').length,
+        images: Array.from(document.images).map(img => img.getAttribute('src'))
       }));
-      assert.match(artStyles.table,/club\/table\.webp/);
-      assert.match(artStyles.button,/club\/button-gold\.webp/);
-      for(const url of [artStyles.table,artStyles.button].map(x=>x.match(/url\(["']?(.*?)["']?\)/)[1])){
-        assert.ok(await page.evaluate(src=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img.naturalWidth>0);img.onerror=()=>resolve(false);img.src=src}),url),'Art failed to load '+url);
-      }
+      assert.equal(ui.seatLabels,4);
+      assert.ok(parseFloat(ui.button)>=5);
+      assert.ok(ui.grid.includes('rail') && ui.grid.includes('board'));
+      assert.ok(ui.images.every(src=>src.startsWith('./assets/jokers/')));
       for (const id of ['create-meld','append-meld','stage-tiles','return-hand','sort-number','sort-color','reset-draft','draw-tile','confirm-turn']) {
         assert.equal(await page.locator('#'+id).count(),1);
         assert.ok(await page.locator('#'+id).isVisible(), 'Missing visible action: '+id);
@@ -64,7 +65,7 @@ try {
         return {overflow:document.documentElement.scrollWidth-innerWidth, tableWidth:table.width, handTop:hand.top, tableTop:table.top, controlsTop:controls.top, colors};
       });
       assert.ok(layout.overflow<=1,'Horizontal page overflow '+JSON.stringify(layout));
-      assert.ok(layout.tableWidth>=viewport.width*.75,'Shared table is not full-width');
+      assert.ok(layout.tableWidth>=viewport.width*(viewport.width>700?.65:.75),'Shared table is not full-width');
       assert.ok(layout.handTop>layout.tableTop && layout.controlsTop>layout.handTop,'Unexpected play section order');
       assert.equal(new Set(layout.colors.map(c=>c.ink)).size,4);
       assert.equal(new Set(layout.colors.map(c=>c.band)).size,4);

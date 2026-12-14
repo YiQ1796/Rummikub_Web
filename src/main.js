@@ -508,7 +508,7 @@ function renderPlayers() {
     box.className = `player-card ${match.status === 'playing' && match.currentSeat === index ? 'current' : ''}`;
     if (index === online.seat) box.classList.add('self');
     const title = document.createElement('strong');
-    title.textContent = player.name + (index === online.seat ? '（你）' : '');
+    title.textContent = index === online.seat && player.name === '你' ? '你' : player.name + (index === online.seat ? '（你）' : '');
     const count = document.createElement('span');
     const onlineMember = online.members.find(item => item.seat === index);
     count.textContent = `${player.handCount ?? player.hand.length} 張${player.opened ? ' · 已破冰' : ' · 未破冰'}${onlineMember && !onlineMember.connected ? ' · 離線' : ''}`;
@@ -523,7 +523,11 @@ function renderPlayers() {
     role.textContent = match.status === 'playing' && match.currentSeat === index
       ? '出牌中' : player.isAi ? 'AI 對手' : index === online.seat ? '你的座位' : '好友';
     playerInfo.append(role, title, count);
-    box.append(avatar, playerInfo);
+    const seatLabel = document.createElement('span');
+    seatLabel.className = 'seat-index';
+    seatLabel.textContent = String(index + 1).padStart(2, '0');
+    seatLabel.setAttribute('aria-hidden', 'true');
+    box.append(avatar, playerInfo, seatLabel);
     const bubble = activeBubbles.get(index);
     if (bubble && bubble.expiresAt > Date.now()) {
       const message = document.createElement('span');
