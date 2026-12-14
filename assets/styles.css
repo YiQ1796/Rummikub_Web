@@ -237,8 +237,8 @@ main{max-width:1500px;padding:12px clamp(9px,2vw,26px) 28px}
 .dashboard-stats small{color:#ebd6a2}.dashboard-stats strong{font-size:1.25rem}
 .table-area{background:transparent;border:0;box-shadow:none;min-height:clamp(185px,25vh,300px);padding:7px 2px 4px;color:#fff5d9;border-radius:0}
 .table-heading{gap:8px;margin-bottom:8px}.table-heading .section-kicker{display:none}
-.table-heading h2{font-size:1.15rem;color:#fff2c3;text-shadow:0 1px 2px #152d20}
-.table-heading p{color:#fff1d0;text-shadow:0 1px 2px #152d20}
+.playfield .table-heading h2{font-size:1.15rem;color:#fff2c3;text-shadow:0 1px 2px #152d20}
+.playfield .table-heading p{color:#fff1d0;text-shadow:0 1px 2px #152d20}
 .table-melds{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px}
 .meld{max-width:100%;min-width:0;width:max-content;background:#142f22c9;border:1px solid #c5ad72;border-radius:9px;padding:6px 7px 9px;box-shadow:0 2px 5px #142d2060}
 .meld-head{font-size:.78rem;font-weight:900;color:#fff1c8;gap:9px;margin:0 0 5px}
