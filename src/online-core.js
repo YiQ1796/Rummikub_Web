@@ -31,6 +31,7 @@ export function newRoom({ code, seats, hostName }) {
   if (seats !== FIXED_PLAYER_COUNT) throw new Error('房間固定四位玩家，請重新建立四人房。');
   return {
     protocol: ROOM_PROTOCOL, code, seats, phase: 'lobby', revision: 0,
+    matchNumber: 0, rematchReady: [],
     members: [{ seat: 0, token: null, name: sanitizePlayerName(hostName), connected: true }],
     match: null
   };
@@ -68,9 +69,31 @@ export function startRoom(room, random = Math.random) {
     if (member) { player.isAi = false; player.name = member.name; }
   }
   room.match = match;
+  room.matchNumber = (room.matchNumber || 0) + 1;
+  room.rematchReady = [];
   room.phase = 'playing';
   room.revision += 1;
   return match;
+}
+
+/** Only connected room members may request another completed match. */
+export function requestRematch(room, seat, matchNumber) {
+  if (room.match?.status !== 'finished' || matchNumber !== (room.matchNumber || 0))
+    throw new Error('本局尚未結束或已進入下一局。');
+  if (!room.members.some(m => m.seat === seat && m.connected))
+    throw new Error('你尚未連線到房間。');
+  room.rematchReady ??= [];
+  if (room.rematchReady.includes(seat)) return false;
+  room.rematchReady.push(seat);
+  room.revision += 1;
+  return true;
+}
+
+/** Host starts a fresh four-seat match, without closing the room or changing tokens. */
+export function restartRoom(room, random = Math.random) {
+  if (room.match?.status !== 'finished') throw new Error('本局尚未結束。');
+  room.phase = 'lobby';
+  return startRoom(room, random);
 }
 
 /** Never serializes the pool order, opponents' tile IDs, or other private drafts. */
@@ -82,6 +105,8 @@ export function viewForSeat(room, seat) {
   return {
     protocol: ROOM_PROTOCOL, code: room.code, phase: room.phase, revision: room.revision,
     seats: room.seats, roster, seat,
+    matchNumber: room.matchNumber || 0,
+    rematchReady: (room.rematchReady || []).filter(index => room.members.some(m => m.seat === index && m.connected)),
     game: {
       schemaVersion: game.schemaVersion, status: game.status, currentSeat: game.currentSeat,
       round: game.round, board: game.board, poolCount: game.pool.length,

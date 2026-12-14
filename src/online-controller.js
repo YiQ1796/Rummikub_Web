@@ -2,10 +2,10 @@
 import { createDraft, isValidSavedState } from './game.js';
 import { checkTileIntegrity } from './rules.js';
 import {
-  newRoom, reserveSeat, startRoom, disconnectSeat, viewForSeat, applyGuestTurn,
+  newRoom, reserveSeat, startRoom, restartRoom, requestRematch, disconnectSeat, viewForSeat, applyGuestTurn,
   reclaimDisconnectedSeatAsAi, secureRoomCode, sanitizePlayerName,
   validRoomCode, validClientToken, ROOM_PROTOCOL
-} from './online-core.js';
+} from './online-core.js?v=028';
 import { PeerRoom } from './peer-room.js';
 import { FIXED_PLAYER_COUNT } from './fixed-game-config.js';
 import { getQuickInteraction, canSendQuickInteraction } from './quick-chat.js';
@@ -40,6 +40,7 @@ function copyForGuest(snapshot) {
     ...game, pool: [], players: game.players.map(p => ({ ...p, hand: [...p.hand] })),
     draft: null, remoteRevision: snapshot.revision
   };
+  match.matchNumber = snapshot.matchNumber || 0;
   if (match.status === 'playing' && match.currentSeat === seat && !match.players[seat].isAi) {
     match.draft = createDraft(match);
   }
@@ -243,6 +244,14 @@ export class OnlineController {
       this.publish();
       return;
     }
+    if (msg.type === 'rematch') {
+      try {
+        if (requestRematch(this.room, seat, msg.matchNumber)) this.publish();
+      } catch (error) {
+        this.transport.sendHost(conn, {type:'rematch-error', message:error.message});
+      }
+      return;
+    }
     if (msg.type === 'reaction') {
       // The seat comes from the authenticated Peer connection, not a guest payload.
       if (!this.room?.match || this.room.match.status !== 'playing' ||
@@ -310,6 +319,10 @@ export class OnlineController {
       this.onInteraction({ seat: msg.seat, id: msg.id });
       return;
     }
+    if (msg.type === 'rematch-error') {
+      this.emit(msg.message || '再來一局請求未送達。');
+      return;
+    }
     if (msg.type === 'reaction-error') {
       this.emit(msg.message || '表情發送失敗，請稍後重試。');
       return;
@@ -374,6 +387,24 @@ export class OnlineController {
     if (!this.isHost || !this.room) throw new Error('只有房主可以開始遊戲。');
     startRoom(this.room, () => { const bytes = randomBytes(4); return (bytes[0]*16777216 + bytes[1]*65536 + bytes[2]*256 + bytes[3])/4294967296; });
     this.publish();
+  }
+  requestNextMatch() {
+    if (!this.active || !this.connected || this.view?.game?.status !== 'finished')
+      throw new Error('尚未完成本局或房間未連線。');
+    if (this.isHost) {
+      restartRoom(this.room, () => {
+        const bytes = randomBytes(4);
+        return (bytes[0]*16777216 + bytes[1]*65536 + bytes[2]*256 + bytes[3])/4294967296;
+      });
+      // Request revisions are monotonic across matches; transient cooldowns reset.
+      this.reactionSentAt.clear();
+      this.localReactionSentAt = null;
+      this.publish();
+    } else {
+      if (this.view.rematchReady?.includes(this.seat)) return;
+      if (!this.transport.sendGuest({type:'rematch',matchNumber:this.view.matchNumber || 0}))
+        throw new Error('未能送出邀請，請重新連線。');
+    }
   }
   publish() {
     if (!this.isHost || !this.room) return;

@@ -1,7 +1,7 @@
 import { analyzeMeld, checkTileIntegrity } from './rules.js';
 import { orderMeldTiles, orderRackTiles } from './tile-order.js';
 import { describeMatchResult, formatSignedScore } from './match-result.js';
-import { OnlineController } from './online-controller.js';
+import { OnlineController } from './online-controller.js?v=028';
 import { validRoomCode } from './online-core.js';
 import { describeRoomJoin } from './room-join-status.js';
 import { describeRoomRoster } from './room-roster.js';
@@ -38,14 +38,17 @@ if (canonicalPath !== visiblePath) {
 }
 const online = new OnlineController({
   onMatch(next) {
-    if (!match && next) resetQuickInteractions();
+    if (next && (!match || (match.status === 'finished' && next.status === 'playing'))) {
+      resetQuickInteractions();
+      rackSortMode = 'number';
+    }
     match = next;
     selected.clear();
     targetMeld = null;
     render();
     scheduleAi();
   },
-  onStatus(message) { updateOnlineStatus(message); renderOnlineRoom(); },
+  onStatus(message) { updateOnlineStatus(message); renderOnlineRoom(); if (match?.status === 'finished') renderRematchControls(); },
   onInteraction(message) { showQuickInteraction(message); }
 });
 
@@ -374,7 +377,10 @@ function makeTile(tile, location) {
     const numeral = document.createElement('span');
     numeral.className = 'tile-number';
     numeral.textContent = tile.number;
-    button.append(numeral);
+    const mark = document.createElement('span');
+    mark.className = 'tile-suit';
+    mark.setAttribute('aria-hidden', 'true');
+    button.append(numeral, mark);
   }
   button.addEventListener('click', () => {
     if (!match || match.currentSeat !== online.seat || match.status !== 'playing' || (online.active && (!online.connected || online.pending))) return;
@@ -429,7 +435,8 @@ function showResultDialog(result) {
     item.append(name, points);
     return item;
   }));
-  $('result-new-game').textContent = online.active ? '離開房間' : '重新開局';
+  $('result-new-game').textContent = online.active ? '離開房間' : '返回大廳';
+  renderRematchControls();
   $('result-overlay').classList.remove('hidden');
   document.body.classList.add('result-modal-open');
   $('result-dialog').focus();
@@ -437,6 +444,43 @@ function showResultDialog(result) {
 function hideResultDialog() {
   $('result-overlay').classList.add('hidden');
   document.body.classList.remove('result-modal-open');
+}
+function renderRematchControls() {
+  if (match?.status !== 'finished') return;
+  const waiting = online.active && !online.isHost && online.view?.rematchReady?.includes(online.seat);
+  const ready = online.view?.rematchReady || [];
+  const names = online.members.filter(m => ready.includes(m.seat) && m.connected).map(m => m.name);
+  const message = !online.active ? '重新洗牌，立即開始新的四人對局。'
+    : !online.connected ? '連線已中斷，請先回牌桌重新連線。'
+    : online.isHost ? (names.length ? names.join('、') + ' 想再來一局！' : '保留房號及在線好友；空位由 AI 補齊。')
+    : waiting ? '已通知房主，等待房主開始下一局。'
+    : '按下後通知房主你想繼續遊玩。';
+  $('rematch-status').textContent = message;
+  for (const id of ['result-rematch', 'banner-rematch']) {
+    $(id).textContent = waiting ? '等待房主開局' : '再來一局';
+    $(id).disabled = Boolean(waiting || (online.active && !online.connected));
+  }
+}
+function playAgain() {
+  if (match?.status !== 'finished') return;
+  try {
+    if (online.active) {
+      online.requestNextMatch();
+      if (!online.isHost && match?.status === 'finished') {
+        $('rematch-status').textContent = online.view?.rematchReady?.includes(online.seat)
+          ? '已通知房主，等待房主開始下一局。' : '已送出邀請，等待房主確認。';
+      }
+    } else {
+      withAction(() => {
+        resetQuickInteractions();
+        rackSortMode = 'number';
+        match = newMatch({ seats: FIXED_PLAYER_COUNT });
+      });
+    }
+  } catch (error) {
+    $('rematch-status').textContent = error.message;
+    showError(error.message);
+  }
 }
 function renderMatchResult() {
   const result = describeMatchResult(match, online.seat);
@@ -446,6 +490,7 @@ function renderMatchResult() {
     hideResultDialog();
     return;
   }
+  renderRematchControls();
   $('result-banner-text').textContent = `🏆 ${result.headline} 點選查看完整分數`;
   const key = `${online.active ? online.code : 'solo'}:${result.key}`;
   if (lastAnnouncedResult !== key) {
@@ -460,11 +505,18 @@ function renderPlayers() {
     const box = document.createElement('div');
     box.className = `player-card ${match.currentSeat === index ? 'current' : ''}`;
     const title = document.createElement('strong');
-    title.textContent = `${player.isAi ? '▣' : '♟'} ${player.name}`;
+    title.textContent = player.name + (index === online.seat ? '（你）' : '');
     const count = document.createElement('span');
     const onlineMember = online.members.find(item => item.seat === index);
     count.textContent = `${player.handCount ?? player.hand.length} 張${player.opened ? ' · 已破冰' : ' · 未破冰'}${onlineMember && !onlineMember.connected ? ' · 離線' : ''}`;
-    box.append(title, count);
+    const avatar = document.createElement('img');
+    avatar.className = 'player-avatar';
+    avatar.src = player.isAi ? './assets/jokers/joker_sanmao_smirk.webp' : './assets/jokers/joker_sanmao_smile.webp';
+    avatar.alt = '';
+    const playerInfo = document.createElement('div');
+    playerInfo.className = 'player-info';
+    playerInfo.append(title, count);
+    box.append(avatar, playerInfo);
     const bubble = activeBubbles.get(index);
     if (bubble && bubble.expiresAt > Date.now()) {
       const message = document.createElement('span');
@@ -547,6 +599,8 @@ $('result-show').addEventListener('click', () => {
   const result = describeMatchResult(match, online.seat);
   if (result) showResultDialog(result);
 });
+$('result-rematch').addEventListener('click', playAgain);
+$('banner-rematch').addEventListener('click', playAgain);
 $('result-new-game').addEventListener('click', () => {
   hideResultDialog();
   $('new-game').click();

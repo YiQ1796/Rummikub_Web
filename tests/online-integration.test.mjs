@@ -143,3 +143,78 @@ test('guest cannot send chat before joining, and host rejects unknown codes', ()
   assert.throws(()=>guest.sendReaction('t01'),/尚未連線/);
   assert.throws(()=>guest.sendReaction('untrusted'),/無效/);
 });
+
+test('finished room can request and restart without disconnecting or revealing other hands', async () => {
+  let hostMatch, guestMatch, channel;
+  const host = new OnlineController({onMatch:x=>{hostMatch=x},onStatus:()=>{}});
+  const guest = new OnlineController({onMatch:x=>{guestMatch=x},onStatus:()=>{}});
+  host.createTransport=()=>({host:async()=>{},close:()=>{},sendHost:(conn,msg)=>{
+    guest.receiveGuestMessage(structuredClone(msg));return true;
+  }});
+  guest.createTransport=()=>({join:async()=>{},close:()=>{},sendGuest:msg=>{
+    host.receiveHostMessage(structuredClone(msg),channel);return true;
+  }});
+  try {
+    await host.host(4,'房主');
+    await guest.join(host.code,'好友');
+    channel={open:true,close:()=>{}};
+    guest.sendHello();
+    host.start();
+    const code=host.code, token=guest.token, transport=host.transport;
+    assert.throws(()=>host.requestNextMatch(),/尚未完成/);
+    // Completed-match fixture: no tile ownership changes are required for this transport test.
+    Object.assign(host.room.match,{status:'finished',winnerSeat:0,scores:[60,-20,-20,-20],draft:null});
+    host.room.revision++;
+    host.publish();
+    assert.equal(guestMatch.status,'finished');
+    const previous=hostMatch, number=host.room.matchNumber;
+    guest.requestNextMatch();
+    assert.deepEqual(host.view.rematchReady,[1]);
+    assert.deepEqual(guest.view.rematchReady,[1]);
+    const readyRevision=host.room.revision;
+    guest.requestNextMatch();
+    assert.equal(host.room.revision,readyRevision);
+    assert.equal(host.room.match,previous,'Guest cannot start or reset a game');
+    host.requestNextMatch();
+    assert.equal(host.code,code);assert.equal(guest.code,code);
+    assert.equal(guest.token,token);assert.equal(guest.seat,1);
+    assert.equal(host.transport,transport);assert.equal(host.connections.get(channel),1);
+    assert.notEqual(hostMatch,previous);
+    assert.equal(host.room.matchNumber,number+1);
+    assert.ok(host.room.revision>readyRevision);
+    assert.deepEqual(host.view.rematchReady,[]);
+    assert.deepEqual(guest.view.rematchReady,[]);
+    assert.deepEqual(hostMatch.players.map(p=>p.isAi),[false,false,true,true]);
+    assert.equal(guestMatch.status,'playing');
+    assert.equal(guestMatch.round,1);
+    assert.equal(guestMatch.players[1].hand.length,14);
+    assert.equal(guestMatch.players[0].hand.length,0);
+    assert.equal(hostMatch.pool.length,50);
+    assert.deepEqual(hostMatch.board,[]);
+    assert.ok(checkTileIntegrity(hostMatch));
+    host.receiveHostMessage({type:'rematch',matchNumber:number},channel);
+    assert.deepEqual(host.view.rematchReady,[]);
+    assert.throws(()=>host.requestNextMatch(),/尚未完成/);
+  } finally {guest.leave();host.leave();}
+});
+
+test('offline seats become AI on rematch, while online seats retain identity', async () => {
+  const host=new OnlineController({onMatch:()=>{},onStatus:()=>{}});
+  host.createTransport=()=>({host:async()=>{},close:()=>{},sendHost:()=>true});
+  try {
+    await host.host(4,'房主');
+    const friend={open:true,close:()=>{}}, other={open:true,close:()=>{}};
+    host.receiveHostMessage({type:'hello',protocol:1,token:'a'.repeat(32),name:'好友甲'},friend);
+    host.receiveHostMessage({type:'hello',protocol:1,token:'b'.repeat(32),name:'好友乙'},other);
+    host.start();
+    host.connectionClosed(friend);
+    Object.assign(host.room.match,{status:'finished',winnerSeat:0,scores:[3,-1,-1,-1],draft:null});
+    host.room.revision++;
+    host.publish();
+    host.requestNextMatch();
+    assert.deepEqual(host.room.match.players.map(p=>p.isAi),[false,true,false,true]);
+    assert.equal(host.room.match.players[2].name,'好友乙');
+    assert.equal(host.connections.get(other),2);
+    assert.ok(checkTileIntegrity(host.room.match));
+  }finally{host.leave();}
+});
