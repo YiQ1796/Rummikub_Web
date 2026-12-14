@@ -1,3 +1,4 @@
+import { ART_ROOT, paintButton, renderArtControls, renderTileArt, avatarArt } from './art-v050.js';
 import { analyzeMeld, checkTileIntegrity } from './rules.js';
 import { orderMeldTiles, orderRackTiles } from './tile-order.js';
 import { describeMatchResult, formatSignedScore } from './match-result.js';
@@ -48,7 +49,7 @@ const online = new OnlineController({
     render();
     scheduleAi();
   },
-  onStatus(message) { updateOnlineStatus(message); renderOnlineRoom(); if (match?.status === 'finished') renderRematchControls(); },
+  onStatus(message) { updateOnlineStatus(message); renderOnlineRoom(); if (match?.status === 'finished') { renderRematchControls(); renderArtControls(); } },
   onInteraction(message) { showQuickInteraction(message); }
 });
 
@@ -356,33 +357,7 @@ function makeTile(tile, location) {
   const descriptor = tile.joker ? `猴三毛鬼牌 ${tile.id.endsWith('a') ? 'A' : 'B'}` : `${labels[tile.color]}色 ${tile.number}`;
   button.setAttribute('aria-label', `${descriptor}，位於${location}`);
 
-  if (tile.joker) {
-    const slot = tile.id === 'joker-a' ? 'jokerA' : 'jokerB';
-    const source = window.SANMAO_RUMMIKUB_ART?.[slot];
-    if (source) {
-      const img = document.createElement('img');
-      img.className = 'joker-art';
-      img.src = source;
-      img.alt = '猴三毛頭像';
-      img.onerror = () => { img.replaceWith(makeJokerPlaceholder()); };
-      button.append(img);
-    } else {
-      button.append(makeJokerPlaceholder());
-    }
-    const legend = document.createElement('span');
-    legend.className = 'tile-joker-label';
-    legend.textContent = 'JOKER';
-    button.append(legend);
-  } else {
-    const numeral = document.createElement('span');
-    numeral.className = 'tile-number';
-    numeral.textContent = tile.number;
-    const mark = document.createElement('span');
-    mark.className = 'tile-suit';
-    mark.setAttribute('aria-hidden', 'true');
-    mark.textContent = ({ red: '♥', blue: '◆', yellow: '★', black: '♣' })[tile.color] || '';
-    button.append(numeral, mark);
-  }
+  renderTileArt(button,tile);
   button.addEventListener('click', () => {
     if (!match || match.currentSeat !== online.seat || match.status !== 'playing' || (online.active && (!online.connected || online.pending))) return;
     selected.has(tile.id) ? selected.delete(tile.id) : selected.add(tile.id);
@@ -415,6 +390,7 @@ function renderMeld(meld, index) {
   target.setAttribute('aria-pressed', String(targetMeld === index));
   target.addEventListener('click', () => { targetMeld = index; render(); });
   head.append(title, target);
+  if(targetMeld !== index) queueMicrotask(()=>paintButton(target,'target-meld'));
   container.append(head);
   const tiles = document.createElement('div');
   tiles.className = 'tile-strip';
@@ -425,6 +401,7 @@ function renderMeld(meld, index) {
 
 /* The dialog is a view of the final score, never an additional game-state write. */
 function showResultDialog(result) {
+  $('result-illustration').src=ART_ROOT+'/scenes/'+(result.youWon?'victory':'defeat-candidate')+'.webp';
   $('result-title').textContent = result.headline;
   $('result-detail').textContent = result.detail;
   $('result-scores').replaceChildren(...result.ranking.map(entry => {
@@ -439,6 +416,7 @@ function showResultDialog(result) {
   }));
   $('result-new-game').textContent = online.active ? '離開房間' : '返回大廳';
   renderRematchControls();
+  renderArtControls();
   $('result-overlay').classList.remove('hidden');
   document.body.classList.add('result-modal-open');
   $('result-dialog').focus();
@@ -514,7 +492,8 @@ function renderPlayers() {
     count.textContent = `${player.handCount ?? player.hand.length} 張${player.opened ? ' · 已破冰' : ' · 未破冰'}${onlineMember && !onlineMember.connected ? ' · 離線' : ''}`;
     const avatar = document.createElement('img');
     avatar.className = 'player-avatar';
-    avatar.src = player.isAi ? './assets/jokers/joker_sanmao_smirk.webp' : './assets/jokers/joker_sanmao_smile.webp';
+    avatar.src = avatarArt(index,player.isAi);
+    avatar.onerror=()=>{avatar.onerror=null;avatar.src='./assets/jokers/joker_sanmao_smile.webp';};
     avatar.alt = '';
     const playerInfo = document.createElement('div');
     playerInfo.className = 'player-info';
@@ -543,7 +522,7 @@ function render() {
   renderOnlineRoom();
   $('lobby').classList.toggle('hidden', Boolean(match));
   $('game').classList.toggle('hidden', !match);
-  if (!match) { renderMatchResult(); return; }
+  if (!match) { renderMatchResult(); renderArtControls(); return; }
   $('online-game-bar').classList.toggle('hidden', !online.active);
   if (online.active) $('online-room-label').textContent = `房間 ${online.code} ｜座位 ${online.seat + 1}`;
   $('new-game').textContent = online.active ? '離開房間' : '重新開局';
@@ -600,6 +579,7 @@ function render() {
     $('game-message').textContent = `${match.message}　${scores}`;
   }
   renderMatchResult();
+  renderArtControls();
 }
 
 function edit(action) {
