@@ -9,7 +9,7 @@ const browser = await chromium.launch({
   args: ['--no-sandbox']
 });
 try {
-  for (const viewport of [{width:1440,height:900},{width:390,height:844},{width:320,height:720}]) {
+  for (const viewport of [{width:1440,height:900},{width:390,height:844},{width:320,height:720},{width:844,height:390}]) {
     const context = await browser.newContext({viewport});
     try {
       const page = await context.newPage();
@@ -20,6 +20,8 @@ try {
       await page.goto('http://127.0.0.1:8765/');
       const artwork = await page.locator('.hero-art img').evaluate(img => img.decode().then(() => img.naturalWidth));
       assert.ok(artwork > 100, 'Lobby illustration must actually load');
+      assert.match(await page.title(), /V0\.4\.0/);
+      assert.equal(await page.locator('.topbar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 251, 245)');
       await page.locator('#start-game').click();
       await page.locator('#hand-tiles .tile').first().waitFor();
       assert.equal(await page.locator('#hand-tiles .tile').count(),14);
@@ -33,6 +35,8 @@ try {
       }));
       assert.equal(ui.seatLabels,4);
       assert.ok(parseFloat(ui.button)>=5);
+      assert.match(await page.locator('#hand-tiles .tile').first().evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
+      assert.match(await page.locator('.playfield').evaluate(el => getComputedStyle(el).backgroundImage), /repeating-linear-gradient/);
       assert.ok(ui.grid.includes('rail') && ui.grid.includes('board'));
       assert.ok(ui.images.every(src=>src.startsWith('./assets/jokers/')));
       for (const id of ['create-meld','append-meld','stage-tiles','return-hand','sort-number','sort-color','reset-draft','draw-tile','confirm-turn']) {
