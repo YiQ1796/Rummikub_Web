@@ -377,11 +377,7 @@ function makeTile(tile, location) {
     const numeral = document.createElement('span');
     numeral.className = 'tile-number';
     numeral.textContent = tile.number;
-    const mark = document.createElement('span');
-    mark.className = 'tile-suit';
-    mark.setAttribute('aria-hidden', 'true');
-    mark.textContent = ({ red: '♥', blue: '◆', yellow: '★', black: '♣' })[tile.color] || '';
-    button.append(numeral, mark);
+    button.append(numeral);
   }
   button.addEventListener('click', () => {
     if (!match || match.currentSeat !== online.seat || match.status !== 'playing' || (online.active && (!online.connected || online.pending))) return;
