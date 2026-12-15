@@ -24,11 +24,13 @@ try {
       });
       // The approved original Joker WebP is 96×96, not a full-size hero illustration.
       assert.deepEqual(artwork, {width:96,height:96,source:'./assets/jokers/joker_sanmao_smirk.webp'});
-      assert.match(await page.title(), /V0\.4\.0/);
+      assert.match(await page.title(), /V0\.4\.1/);
       assert.equal(await page.locator('.topbar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 251, 245)');
       await page.locator('#start-game').click();
       await page.locator('#hand-tiles .tile').first().waitFor();
       assert.equal(await page.locator('#hand-tiles .tile').count(),14);
+      assert.equal(await page.locator('.tile-suit').count(),0,'Rummikub has no suits');
+      assert.ok(await page.locator('#hand-tiles .tile:not(.joker)').evaluateAll(tiles=>tiles.every(tile=>/^([1-9]|1[0-3])$/.test(tile.textContent.trim()))));
       assert.equal(await page.locator('#players .player-card').count(),4);
       assert.ok(await page.locator('#game.your-turn').count());
       const ui = await page.evaluate(() => ({
